@@ -6,8 +6,8 @@ migration; none of the commands below install or build the root Gatsby package.
 
 ## Requirements and setup
 
-Use Node.js 22 (the supported version for this increment) and npm 10. From the
-repository root:
+Use Node.js 22.22.0 or newer in the Node.js 22 release line, with npm 10. From
+the repository root:
 
 ```sh
 cd start

@@ -2,22 +2,43 @@ import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const expectedTitle = 'Blog by Viet Anh Tran'
-const port = 4173
-const url = `http://127.0.0.1:${port}/`
 const server = spawn(process.execPath, ['.output/server/index.mjs'], {
-  env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
+  // Let the operating system choose an unused port. The URL is read from this
+  // process's startup message, so a different server cannot satisfy the test.
+  env: { ...process.env, HOST: '127.0.0.1', PORT: '0' },
   stdio: ['ignore', 'pipe', 'pipe'],
 })
 
 let serverOutput = ''
-server.stdout.on('data', (chunk) => {
-  serverOutput += chunk
-})
-server.stderr.on('data', (chunk) => {
-  serverOutput += chunk
+
+const serverUrl = new Promise((resolve, reject) => {
+  const timeout = setTimeout(() => {
+    reject(new Error(`Production server did not start.\n${serverOutput}`))
+  }, 10_000)
+
+  const captureOutput = (chunk) => {
+    serverOutput += chunk
+    const match = serverOutput.match(/Listening on:\s+(http:\/\/127\.0\.0\.1:\d+\/)/)
+    if (match) {
+      clearTimeout(timeout)
+      resolve(match[1])
+    }
+  }
+
+  server.stdout.on('data', captureOutput)
+  server.stderr.on('data', captureOutput)
+  server.once('exit', (code, signal) => {
+    clearTimeout(timeout)
+    reject(
+      new Error(
+        `Production server exited before listening (code ${code}, signal ${signal}).\n${serverOutput}`,
+      ),
+    )
+  })
 })
 
 try {
+  const url = await serverUrl
   let response
   for (let attempt = 0; attempt < 40; attempt += 1) {
     if (server.exitCode !== null) {
